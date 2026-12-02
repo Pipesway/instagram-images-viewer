@@ -62,6 +62,7 @@ main{max-width:1280px;margin:0 auto;padding:28px 24px 64px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .card{margin:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line);aspect-ratio:4/5;cursor:zoom-in;transition:transform .15s,border-color .15s}
 .card:hover{transform:translateY(-3px);border-color:var(--accent)}.card img{width:100%;height:100%;object-fit:cover;display:block}
+h3.day{font:600 18px "Playfair Display",serif;margin:30px 0 14px;display:flex;align-items:baseline;gap:12px}h3.day .n{font:400 13px Inter,sans-serif;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:80px 0}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:26px;width:min(420px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}dialog h3{margin:0 0 6px;font-family:"Playfair Display",serif;font-size:22px}
@@ -101,57 +102,60 @@ location.href='/?cuenta='+encodeURIComponent(j.handle)};
 MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
 
 
-def feed(ts, dia):
+def feed(ts, hasta):
     import datetime, zoneinfo
+    td = datetime.timedelta
     hoy = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Madrid")).date()
     if not ts:
         return '<div class="empty">Aún no hay cuentas. Pulsa "+".</div>'
-    fechas = set()
     with conn() as c, c.cursor() as cur:
-        for t in ts:
-            cur.execute(f'select distinct fecha from "{t}"')
-            fechas.update(r[0] for r in cur.fetchall())
-        fechas = sorted(fechas, reverse=True)
-        if not fechas:
+        cur.execute(" union all ".join(f'select max(fecha), min(fecha) from "{t}"' for t in ts))
+        mm = [r for r in cur.fetchall() if r[0]]
+        if not mm:
             return '<div class="empty">Aún no hay imágenes.</div>'
+        maxd = max(r[0] for r in mm); mind = min(r[1] for r in mm)
         try:
-            d = datetime.date.fromisoformat(dia) if dia else None
+            fin = datetime.date.fromisoformat(hasta) if hasta else None
         except ValueError:
-            d = None
-        if d not in fechas:
-            d = fechas[0]
-        items = []
+            fin = None
+        fin = min(fin, hoy) if fin else hoy
+        hoy_vacio = False
+        ini = fin - td(days=4)
+        if not hasta:
+            cur.execute(" union all ".join(f'select count(*) from "{t}" where fecha between %s and %s' for t in ts), [ini, fin] * len(ts))
+            if sum(r[0] for r in cur.fetchall()) == 0:
+                hoy_vacio = True
+                fin = maxd; ini = fin - td(days=4)
+        days = {}
         for t in ts:
-            cur.execute(f'select id, post_url from "{t}" where fecha=%s order by post_url, id', (d,))
-            rows = cur.fetchall()
-            if rows:
-                items.append((t, rows))
-    i = fechas.index(d)
-    newer = fechas[i-1] if i > 0 else None
-    older = fechas[i+1] if i+1 < len(fechas) else None
+            cur.execute(f'select id, fecha, post_url from "{t}" where fecha between %s and %s order by fecha desc, post_url, id', (ini, fin))
+            for id_, f, p in cur.fetchall():
+                days.setdefault(f, {}).setdefault(t, {}).setdefault(p, []).append(id_)
     def fmt(x): return f"{x.day} de {MESES[x.month-1]} de {x.year}"
-    total = sum(len(r) for _, r in items)
-    if d == hoy:
-        titulo = "Hoy"
-    elif d == hoy - datetime.timedelta(days=1):
-        titulo = "Ayer"
-    else:
-        titulo = fmt(d)
-    body = f'<div class="summary"><div class="stat"><b>{titulo}</b><span>{fmt(d)}</span></div><div class="stat"><b>{total}</b><span>Imágenes</span></div><div class="stat"><b>{len(items)}</b><span>Cuentas</span></div></div>'
-    if fechas[0] < hoy and d == fechas[0]:
-        body += f'<div class="banner">Sin novedades hoy. Te muestro lo último: {fmt(d)}.</div>'
-    for t, rows in items:
-        posts = {}
-        for id_, post in rows:
-            posts.setdefault(post, []).append(id_)
-        cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}"></figure>' for ids in posts.values() for i_ in ids)
-        link = next(iter(posts))
-        body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
-                 f'<span class="n">{len(rows)} {"imagen" if len(rows)==1 else "imágenes"}</span>'
-                 f'<a href="{html.escape(link)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
+    def nombre(x):
+        return "Hoy" if x == hoy else "Ayer" if x == hoy - td(days=1) else fmt(x)
+    total = sum(len(i) for d in days.values() for t in d.values() for i in t.values())
+    ncuentas = len({t for d in days.values() for t in d})
+    body = (f'<div class="summary"><div class="stat"><b>Últimos 5 días</b><span>{ini.day} {MESES[ini.month-1][:3]} - {fin.day} {MESES[fin.month-1][:3]}</span></div>'
+            f'<div class="stat"><b>{total}</b><span>Imágenes</span></div><div class="stat"><b>{ncuentas}</b><span>Cuentas</span></div></div>')
+    if hoy_vacio:
+        body += '<div class="banner">Sin novedades en los últimos 5 días. Te muestro los 5 días anteriores con contenido.</div>'
+    elif not any(d >= hoy for d in days):
+        body += '<div class="banner">Sin novedades hoy todavía.</div>'
+    if not days:
+        body += '<div class="empty">Sin novedades en estos días.</div>'
+    for f in sorted(days, reverse=True):
+        body += f'<h3 class="day">{nombre(f)}<span class="n">{fmt(f) if nombre(f) in ("Hoy","Ayer") else ""}</span></h3>'
+        for t, posts in days[f].items():
+            n = sum(len(v) for v in posts.values())
+            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}"></figure>' for ids in posts.values() for i_ in ids)
+            link = next(iter(posts))
+            body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
+                     f'<span class="n">{n} {"imagen" if n==1 else "imágenes"}</span>'
+                     f'<a href="{html.escape(link)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
     nav = '<div class="row" style="justify-content:space-between;margin-top:8px">'
-    nav += f'<a class="btn ghost" href="/?dia={older.isoformat()}">&larr; Día anterior</a>' if older else '<span></span>'
-    nav += f'<a class="btn ghost" href="/?dia={newer.isoformat()}">Día siguiente &rarr;</a>' if newer else '<span></span>'
+    nav += f'<a class="btn ghost" href="/?hasta={(ini-td(days=1)).isoformat()}">&larr; 5 días anteriores</a>' if ini > mind else '<span></span>'
+    nav += f'<a class="btn ghost" href="/?hasta={min(fin+td(days=5),hoy).isoformat()}">5 días siguientes &rarr;</a>' if fin < hoy and not hoy_vacio else '<span></span>'
     return body + nav + '</div>'
 
 @app.route("/")
@@ -167,7 +171,7 @@ def index():
     opts = f'<option value=""{"" if sel else " selected"}>Lo nuevo (todas)</option>' + "".join(f'<option value="{html.escape(t)}"{" selected" if t==sel else ""}>{html.escape(label(t))}</option>' for t in ts)
     body = ""
     if not sel:
-        body = feed(ts, request.args.get("dia"))
+        body = feed(ts, request.args.get("hasta"))
     else:
         e, m = est.get(sel, ("lista", ""))
         with conn() as c, c.cursor() as cur:
