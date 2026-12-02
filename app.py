@@ -100,20 +100,74 @@ location.href='/?cuenta='+encodeURIComponent(j.handle)};
 
 MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
 
+
+def feed(ts, dia):
+    import datetime, zoneinfo
+    hoy = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Madrid")).date()
+    if not ts:
+        return '<div class="empty">Aún no hay cuentas. Pulsa "+".</div>'
+    fechas = set()
+    with conn() as c, c.cursor() as cur:
+        for t in ts:
+            cur.execute(f'select distinct fecha from "{t}"')
+            fechas.update(r[0] for r in cur.fetchall())
+        fechas = sorted(fechas, reverse=True)
+        if not fechas:
+            return '<div class="empty">Aún no hay imágenes.</div>'
+        try:
+            d = datetime.date.fromisoformat(dia) if dia else None
+        except ValueError:
+            d = None
+        if d not in fechas:
+            d = fechas[0]
+        items = []
+        for t in ts:
+            cur.execute(f'select id, post_url from "{t}" where fecha=%s order by post_url, id', (d,))
+            rows = cur.fetchall()
+            if rows:
+                items.append((t, rows))
+    i = fechas.index(d)
+    newer = fechas[i-1] if i > 0 else None
+    older = fechas[i+1] if i+1 < len(fechas) else None
+    def fmt(x): return f"{x.day} de {MESES[x.month-1]} de {x.year}"
+    total = sum(len(r) for _, r in items)
+    if d == hoy:
+        titulo = "Hoy"
+    elif d == hoy - datetime.timedelta(days=1):
+        titulo = "Ayer"
+    else:
+        titulo = fmt(d)
+    body = f'<div class="summary"><div class="stat"><b>{titulo}</b><span>{fmt(d)}</span></div><div class="stat"><b>{total}</b><span>Imágenes</span></div><div class="stat"><b>{len(items)}</b><span>Cuentas</span></div></div>'
+    if fechas[0] < hoy and d == fechas[0]:
+        body += f'<div class="banner">Sin novedades hoy. Te muestro lo último: {fmt(d)}.</div>'
+    for t, rows in items:
+        posts = {}
+        for id_, post in rows:
+            posts.setdefault(post, []).append(id_)
+        cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}"></figure>' for ids in posts.values() for i_ in ids)
+        link = next(iter(posts))
+        body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
+                 f'<span class="n">{len(rows)} {"imagen" if len(rows)==1 else "imágenes"}</span>'
+                 f'<a href="{html.escape(link)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
+    nav = '<div class="row" style="justify-content:space-between;margin-top:8px">'
+    nav += f'<a class="btn ghost" href="/?dia={older.isoformat()}">&larr; Día anterior</a>' if older else '<span></span>'
+    nav += f'<a class="btn ghost" href="/?dia={newer.isoformat()}">Día siguiente &rarr;</a>' if newer else '<span></span>'
+    return body + nav + '</div>'
+
 @app.route("/")
 def index():
     ts = tables()
     est = estados()
-    sel = request.args.get("cuenta") or (ts[0] if ts else "")
+    sel = request.args.get("cuenta") or ""
     if sel and sel not in ts:
         abort(404)
     def label(t):
         e = est.get(t, ("lista", ""))[0]
         return f"@{t}" + ("" if e == "lista" else f" ({e})")
-    opts = "".join(f'<option value="{html.escape(t)}"{" selected" if t==sel else ""}>{html.escape(label(t))}</option>' for t in ts)
+    opts = f'<option value=""{"" if sel else " selected"}>Lo nuevo (todas)</option>' + "".join(f'<option value="{html.escape(t)}"{" selected" if t==sel else ""}>{html.escape(label(t))}</option>' for t in ts)
     body = ""
     if not sel:
-        body = '<div class="empty">Aún no hay cuentas. Pulsa "+".</div>'
+        body = feed(ts, request.args.get("dia"))
     else:
         e, m = est.get(sel, ("lista", ""))
         with conn() as c, c.cursor() as cur:
