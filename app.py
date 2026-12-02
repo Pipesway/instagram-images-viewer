@@ -30,6 +30,74 @@ def estados():
         cur.execute("select handle, estado, coalesce(mensaje,'') from cuentas")
         return {h: (e, m) for h, e, m in cur.fetchall()}
 
+PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Galería de bolsos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f12;--panel:#17171c;--line:#2a2a33;--text:#ececf1;--muted:#9a9aa8;--accent:#d4b483}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:5;background:rgba(15,15,18,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{max-width:1280px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-family:"Playfair Display",serif;font-size:22px;letter-spacing:.3px;margin-right:auto}
+.brand small{display:block;font-family:Inter,sans-serif;font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+.picker{display:flex;align-items:center;gap:8px}
+select{appearance:none;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a9aa8' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 38px 10px 14px;font:500 14px Inter,sans-serif;cursor:pointer;min-width:220px}
+select:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{background:var(--accent);color:#1a1409;border:0;border-radius:10px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{filter:brightness(1.08)}.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+main{max-width:1280px;margin:0 auto;padding:28px 24px 64px}
+.summary{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:140px}
+.stat b{display:block;font-size:22px;font-weight:600}.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.badge{display:inline-block;font-size:12px;padding:4px 10px;border-radius:99px;background:#3a2f12;color:#f2d28a;margin-left:8px;vertical-align:middle}
+.badge.bad{background:#3a1616;color:#f5a3a3}
+.banner{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 18px;margin-bottom:28px;color:var(--muted)}
+.banner.bad{border-left-color:#e57373}
+.post{margin-bottom:36px}.post h2{display:flex;align-items:baseline;gap:12px;font-size:15px;font-weight:600;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.post h2 .n{color:var(--muted);font-weight:400;font-size:13px}.post h2 a{margin-left:auto;font-size:13px;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{margin:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line);aspect-ratio:4/5;cursor:zoom-in;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}.card img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{text-align:center;color:var(--muted);padding:80px 0}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:26px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}dialog h3{margin:0 0 6px;font-family:"Playfair Display",serif;font-size:22px}
+dialog p{color:var(--muted);font-size:14px;margin:0 0 16px}
+input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:500 15px Inter,sans-serif}
+#msg{min-height:20px;font-size:13px;margin:12px 0;color:var(--accent)}.row{display:flex;gap:8px;justify-content:flex-end}
+#lb{background:transparent;border:0;padding:0;max-width:96vw;max-height:96vh;width:auto}#lb::backdrop{background:rgba(0,0,0,.9)}
+#lb img{max-width:94vw;max-height:92vh;border-radius:8px;display:block}
+@media(max-width:600px){.bar{padding:12px 14px}main{padding:18px 14px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}select{min-width:0;width:100%}.picker{width:100%}}
+</style></head><body>
+<header><div class="bar"><div class="brand">Galería de bolsos<small>Instagram &middot; imágenes guardadas</small></div>
+<form class="picker" method="get"><select name="cuenta" aria-label="Cuenta" onchange="this.form.submit()">__OPTS__</select>
+<button type="button" class="btn" id="plus">+ Añadir cuenta</button></form></div></header>
+<main>__BODY__</main>
+<dialog id="dlg"><form id="f"><h3>Añadir cuenta</h3><p>Escribe el usuario de una cuenta pública de Instagram. La reviso y descargo las imágenes con bolso de los últimos dos meses.</p>
+<input id="h" placeholder="@usuario" autocomplete="off" required><div id="msg"></div>
+<div class="row"><button type="button" class="btn ghost" id="cancel">Cancelar</button><button class="btn" id="go">Añadir</button></div></form></dialog>
+<dialog id="lb"><img id="lbi" alt=""></dialog>
+<script>
+const d=document.getElementById('dlg'),m=document.getElementById('msg'),lb=document.getElementById('lb');
+document.getElementById('plus').onclick=()=>{m.textContent='';d.showModal();document.getElementById('h').focus()};
+document.getElementById('cancel').onclick=()=>d.close();
+document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
+lb.onclick=()=>lb.close();
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();m.textContent='Comprobando...';
+const r=await fetch('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:document.getElementById('h').value})});
+const j=await r.json();m.textContent=j.message;
+if(!j.ok)return;
+for(let i=0;i<36;i++){await new Promise(r=>setTimeout(r,5000));
+const s=await (await fetch('/estado/'+encodeURIComponent(j.handle))).json();
+if(s.estado==='rechazada'){m.textContent='Rechazada: '+s.mensaje;return}
+if(s.estado!=='pendiente'){location.href='/?cuenta='+encodeURIComponent(j.handle);return}
+m.textContent='Verificando la cuenta... ('+(i+1)*5+' s)'}
+location.href='/?cuenta='+encodeURIComponent(j.handle)};
+</script></body></html>"""
+
+MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
+
 @app.route("/")
 def index():
     ts = tables()
@@ -41,47 +109,34 @@ def index():
         e = est.get(t, ("lista", ""))[0]
         return f"@{t}" + ("" if e == "lista" else f" ({e})")
     opts = "".join(f'<option value="{html.escape(t)}"{" selected" if t==sel else ""}>{html.escape(label(t))}</option>' for t in ts)
-    items = ""; n = 0; banner = ""
-    if sel:
+    body = ""
+    if not sel:
+        body = '<div class="empty">Aún no hay cuentas. Pulsa "+ Añadir cuenta".</div>'
+    else:
         e, m = est.get(sel, ("lista", ""))
-        if e != "lista":
-            banner = f'<p class="banner">Estado de @{html.escape(sel)}: {html.escape(e)}. {html.escape(m)}</p>'
         with conn() as c, c.cursor() as cur:
-            cur.execute(f'select id, fecha, post_url from "{sel}" order by fecha, id')
-            for id_, fecha, post in cur.fetchall():
-                n += 1
-                items += (f'<figure><a href="{html.escape(post)}" target="_blank" rel="noopener">'
-                          f'<img loading="lazy" src="/img/{html.escape(sel)}/{id_}" alt="{fecha}"></a>'
-                          f'<figcaption>{fecha} · <a href="{html.escape(post)}" target="_blank" rel="noopener">ver post</a></figcaption></figure>')
-    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Imágenes</title>
-<style>body{{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}}
-header{{position:sticky;top:0;background:#000;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:2}}
-select,input,button{{font-size:16px;padding:6px}}#plus{{font-size:20px;line-height:1;padding:4px 12px;cursor:pointer}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:16px}}
-figure{{margin:0;background:#1c1c1c;border-radius:8px;overflow:hidden}}img{{width:100%;display:block}}
-figcaption{{padding:8px;font-size:13px}}a{{color:#8ab4f8}}.banner{{margin:16px;padding:10px;background:#332b00;border-radius:6px}}
-dialog{{background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:8px}}#msg{{min-height:1.2em;font-size:14px}}</style></head><body>
-<header><form method="get"><label>Cuenta: <select name="cuenta" onchange="this.form.submit()">{opts}</select></label></form>
-<button id="plus" title="Añadir cuenta">+</button><span>{n} imágenes</span></header>{banner}<div class="grid">{items}</div>
-<dialog id="dlg"><form id="f" method="dialog"><p>Cuenta de Instagram (pública):</p>
-<input id="h" placeholder="@usuario" autocomplete="off" required>
-<p id="msg"></p><button value="ok" id="go">Añadir</button> <button type="button" id="cancel">Cancelar</button></form></dialog>
-<script>
-const d=document.getElementById('dlg'),m=document.getElementById('msg');
-document.getElementById('plus').onclick=()=>{{m.textContent='';d.showModal()}};
-document.getElementById('cancel').onclick=()=>d.close();
-document.getElementById('f').onsubmit=async e=>{{e.preventDefault();m.textContent='Comprobando...';
-const r=await fetch('/add',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{handle:document.getElementById('h').value}})}});
-const j=await r.json();m.textContent=j.message;
-if(!j.ok)return;
-for(let i=0;i<36;i++){{await new Promise(r=>setTimeout(r,5000));
-const s=await (await fetch('/estado/'+encodeURIComponent(j.handle))).json();
-if(s.estado==='rechazada'){{m.textContent='Rechazada: '+s.mensaje;return}}
-if(s.estado!=='pendiente'){{location.href='/?cuenta='+encodeURIComponent(j.handle);return}}
-m.textContent='Verificando la cuenta... ('+(i+1)*5+' s)'}}
-location.href='/?cuenta='+encodeURIComponent(j.handle)}};
-</script></body></html>"""
+            cur.execute(f'select id, fecha, post_url from "{sel}" order by fecha desc, post_url, id')
+            rows = cur.fetchall()
+        posts = {}
+        for id_, fecha, post in rows:
+            posts.setdefault((fecha, post), []).append(id_)
+        fechas = [r[1] for r in rows]
+        rango = f"{fechas[-1].day} {MESES[fechas[-1].month-1][:3]} - {fechas[0].day} {MESES[fechas[0].month-1][:3]} {fechas[0].year}" if fechas else "-"
+        badge = "" if e == "lista" else f'<span class="badge{" bad" if e=="rechazada" else ""}">{html.escape(e)}</span>'
+        body += (f'<div class="summary"><div class="stat"><b>@{html.escape(sel)}{badge}</b><span>Cuenta</span></div>'
+                 f'<div class="stat"><b>{len(rows)}</b><span>Imágenes</span></div>'
+                 f'<div class="stat"><b>{len(posts)}</b><span>Posts</span></div>'
+                 f'<div class="stat"><b>{rango}</b><span>Periodo</span></div></div>')
+        if e != "lista":
+            body += f'<div class="banner{" bad" if e=="rechazada" else ""}">{html.escape(m) or "En proceso."}</div>'
+        if not rows and e == "lista":
+            body += '<div class="empty">No hay imágenes en esta cuenta todavía.</div>'
+        for (fecha, post), ids in posts.items():
+            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(sel)}/{i}"><img loading="lazy" src="/img/{html.escape(sel)}/{i}" alt="Imagen de {fecha}"></figure>' for i in ids)
+            body += (f'<section class="post"><h2>{fecha.day} de {MESES[fecha.month-1]} de {fecha.year}'
+                     f'<span class="n">{len(ids)} {"imagen" if len(ids)==1 else "imágenes"}</span>'
+                     f'<a href="{html.escape(post)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
+    return PAGE.replace("__OPTS__", opts).replace("__BODY__", body)
 
 def ig_exists(h):
     """True/False when Instagram answers clearly, None when unsure (blocked)."""
