@@ -164,7 +164,7 @@ def add():
     with conn() as c, c.cursor() as cur:
         cur.execute(f'''create table if not exists "{h}"(id serial primary key, fecha date not null,
             post_url text not null, imagen_url text not null, imagen bytea, mime_type text,
-            added_at timestamptz default now(), unique(post_url,imagen_url))''')
+            added_at timestamptz default now(), hash text unique, unique(post_url,imagen_url))''')
         cur.execute("insert into cuentas(handle,estado,mensaje) values(%s,'pendiente','Pendiente de verificar y escanear.') on conflict (handle) do update set estado='pendiente', mensaje='Pendiente de verificar y escanear.'", (h,))
     return jsonify(ok=True, handle=h, message="Añadida. Se verifica que sea pública y se escanea en segundo plano; si no vale, aparecerá como rechazada.")
 
