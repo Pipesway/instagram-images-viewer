@@ -74,7 +74,13 @@ document.getElementById('cancel').onclick=()=>d.close();
 document.getElementById('f').onsubmit=async e=>{{e.preventDefault();m.textContent='Comprobando...';
 const r=await fetch('/add',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{handle:document.getElementById('h').value}})}});
 const j=await r.json();m.textContent=j.message;
-if(j.ok)setTimeout(()=>location.href='/?cuenta='+encodeURIComponent(j.handle),1500)}};
+if(!j.ok)return;
+for(let i=0;i<36;i++){{await new Promise(r=>setTimeout(r,5000));
+const s=await (await fetch('/estado/'+encodeURIComponent(j.handle))).json();
+if(s.estado==='rechazada'){{m.textContent='Rechazada: '+s.mensaje;return}}
+if(s.estado!=='pendiente'){{location.href='/?cuenta='+encodeURIComponent(j.handle);return}}
+m.textContent='Verificando la cuenta... ('+(i+1)*5+' s)'}}
+location.href='/?cuenta='+encodeURIComponent(j.handle)}};
 </script></body></html>"""
 
 def ig_exists(h):
@@ -104,6 +110,11 @@ def add():
             added_at timestamptz default now(), unique(post_url,imagen_url))''')
         cur.execute("insert into cuentas(handle,estado,mensaje) values(%s,'pendiente','Pendiente de verificar y escanear.') on conflict (handle) do update set estado='pendiente', mensaje='Pendiente de verificar y escanear.'", (h,))
     return jsonify(ok=True, handle=h, message="Añadida. Se verifica que sea pública y se escanea en segundo plano; si no vale, aparecerá como rechazada.")
+
+@app.route("/estado/<h>")
+def estado(h):
+    e = estados().get(h)
+    return jsonify(estado=e[0] if e else "desconocida", mensaje=e[1] if e else "")
 
 @app.route("/img/<t>/<int:i>")
 def img(t, i):
