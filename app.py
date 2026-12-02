@@ -31,7 +31,7 @@ def estados():
         return {h: (e, m) for h, e, m in cur.fetchall()}
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Galería de bolsos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Showcase</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -42,7 +42,9 @@ header{position:sticky;top:0;z-index:5;background:rgba(15,15,18,.88);backdrop-fi
 .bar{max-width:1280px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .brand{font-family:"Playfair Display",serif;font-size:22px;letter-spacing:.3px;margin-right:auto}
 .brand small{display:block;font-family:Inter,sans-serif;font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
-.picker{display:flex;align-items:center;gap:8px}
+.picker{display:flex;align-items:stretch;gap:8px}
+.picker select,.picker #plus{box-sizing:border-box;height:44px;margin:0}
+#plus{width:44px;padding:0;justify-content:center;font-size:22px;font-weight:500;line-height:1;flex:none}
 select{appearance:none;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a9aa8' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 38px 10px 14px;font:500 14px Inter,sans-serif;cursor:pointer;min-width:220px}
 select:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .btn{background:var(--accent);color:#1a1409;border:0;border-radius:10px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -70,9 +72,9 @@ input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--l
 #lb img{max-width:94vw;max-height:92vh;border-radius:8px;display:block}
 @media(max-width:600px){.bar{padding:12px 14px}main{padding:18px 14px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}select{min-width:0;width:100%}.picker{width:100%}}
 </style></head><body>
-<header><div class="bar"><div class="brand">Galería de bolsos<small>Instagram &middot; imágenes guardadas</small></div>
+<header><div class="bar"><div class="brand">Showcase</div>
 <form class="picker" method="get"><select name="cuenta" aria-label="Cuenta" onchange="this.form.submit()">__OPTS__</select>
-<button type="button" class="btn" id="plus">+ Añadir cuenta</button></form></div></header>
+<button type="button" class="btn" id="plus" aria-label="Añadir cuenta" title="Añadir cuenta">+</button></form></div></header>
 <main>__BODY__</main>
 <dialog id="dlg"><form id="f"><h3>Añadir cuenta</h3><p>Escribe el usuario de una cuenta pública de Instagram. La reviso y descargo las imágenes con bolso de los últimos dos meses.</p>
 <input id="h" placeholder="@usuario" autocomplete="off" required><div id="msg"></div>
@@ -111,7 +113,7 @@ def index():
     opts = "".join(f'<option value="{html.escape(t)}"{" selected" if t==sel else ""}>{html.escape(label(t))}</option>' for t in ts)
     body = ""
     if not sel:
-        body = '<div class="empty">Aún no hay cuentas. Pulsa "+ Añadir cuenta".</div>'
+        body = '<div class="empty">Aún no hay cuentas. Pulsa "+".</div>'
     else:
         e, m = est.get(sel, ("lista", ""))
         with conn() as c, c.cursor() as cur:
