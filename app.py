@@ -60,7 +60,8 @@ main{max-width:1280px;margin:0 auto;padding:28px 24px 64px}
 .post{margin-bottom:36px}.post h2{display:flex;align-items:baseline;gap:12px;font-size:15px;font-weight:600;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .post h2 .n{color:var(--muted);font-weight:400;font-size:13px}.post h2 a{margin-left:auto;font-size:13px;font-weight:500}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.card{margin:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line);aspect-ratio:4/5;cursor:zoom-in;transition:transform .15s,border-color .15s}
+.card{position:relative;margin:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line);aspect-ratio:4/5;cursor:zoom-in;transition:transform .15s,border-color .15s}
+.pill{position:absolute;bottom:8px;right:8px;background:#a78bfa;color:#fff;font:600 11px/1 Inter,sans-serif;padding:5px 11px;border-radius:99px;letter-spacing:.4px;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .card:hover{transform:translateY(-3px);border-color:var(--accent)}.card img{width:100%;height:100%;object-fit:cover;display:block}
 h3.day{font:600 18px "Playfair Display",serif;margin:30px 0 14px;display:flex;align-items:baseline;gap:12px}h3.day .n{font:400 13px Inter,sans-serif;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:80px 0}
@@ -99,6 +100,9 @@ m.textContent='Verificando la cuenta... ('+(i+1)*5+' s)'}
 location.href='/?cuenta='+encodeURIComponent(j.handle)};
 </script></body></html>"""
 
+PILL = '<span class="pill">Reel</span>'
+def pill(c):
+    return PILL if c == 'reel' else ''
 MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
 
 
@@ -128,9 +132,9 @@ def feed(ts, hasta):
                 fin = maxd; ini = fin - td(days=4)
         days = {}
         for t in ts:
-            cur.execute(f'select id, fecha, post_url from "{t}" where fecha between %s and %s order by fecha desc, post_url, id', (ini, fin))
-            for id_, f, p in cur.fetchall():
-                days.setdefault(f, {}).setdefault(t, {}).setdefault(p, []).append(id_)
+            cur.execute(f'select id, fecha, post_url, categoria from "{t}" where fecha between %s and %s order by fecha desc, post_url, id', (ini, fin))
+            for id_, f, p, cat in cur.fetchall():
+                days.setdefault(f, {}).setdefault(t, {}).setdefault(p, []).append((id_, cat))
     def fmt(x): return f"{x.day} de {MESES[x.month-1]} de {x.year}"
     def nombre(x):
         return "Hoy" if x == hoy else "Ayer" if x == hoy - td(days=1) else fmt(x)
@@ -148,7 +152,7 @@ def feed(ts, hasta):
         body += f'<h3 class="day">{nombre(f)}<span class="n">{fmt(f) if nombre(f) in ("Hoy","Ayer") else ""}</span></h3>'
         for t, posts in days[f].items():
             n = sum(len(v) for v in posts.values())
-            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}"></figure>' for ids in posts.values() for i_ in ids)
+            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}">{pill(cat)}</figure>' for ids in posts.values() for i_, cat in ids)
             link = next(iter(posts))
             body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
                      f'<span class="n">{n} {"imagen" if n==1 else "imágenes"}</span>'
@@ -175,11 +179,11 @@ def index():
     else:
         e, m = est.get(sel, ("lista", ""))
         with conn() as c, c.cursor() as cur:
-            cur.execute(f'select id, fecha, post_url from "{sel}" order by fecha desc, post_url, id')
+            cur.execute(f'select id, fecha, post_url, categoria from "{sel}" order by fecha desc, post_url, id')
             rows = cur.fetchall()
         posts = {}
-        for id_, fecha, post in rows:
-            posts.setdefault((fecha, post), []).append(id_)
+        for id_, fecha, post, cat in rows:
+            posts.setdefault((fecha, post), []).append((id_, cat))
         fechas = [r[1] for r in rows]
         rango = f"{fechas[-1].day} {MESES[fechas[-1].month-1][:3]} - {fechas[0].day} {MESES[fechas[0].month-1][:3]} {fechas[0].year}" if fechas else "-"
         badge = "" if e == "lista" else f'<span class="badge{" bad" if e=="rechazada" else ""}">{html.escape(e)}</span>'
@@ -192,7 +196,7 @@ def index():
         if not rows and e == "lista":
             body += '<div class="empty">No hay imágenes en esta cuenta todavía.</div>'
         for (fecha, post), ids in posts.items():
-            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(sel)}/{i}"><img loading="lazy" src="/img/{html.escape(sel)}/{i}" alt="Imagen de {fecha}"></figure>' for i in ids)
+            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(sel)}/{i}"><img loading="lazy" src="/img/{html.escape(sel)}/{i}" alt="Imagen de {fecha}">{pill(cat)}</figure>' for i, cat in ids)
             body += (f'<section class="post"><h2>{fecha.day} de {MESES[fecha.month-1]} de {fecha.year}'
                      f'<span class="n">{len(ids)} {"imagen" if len(ids)==1 else "imágenes"}</span>'
                      f'<a href="{html.escape(post)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
@@ -222,7 +226,8 @@ def add():
     with conn() as c, c.cursor() as cur:
         cur.execute(f'''create table if not exists "{h}"(id serial primary key, fecha date not null,
             post_url text not null, imagen_url text not null, imagen bytea, mime_type text,
-            added_at timestamptz default now(), hash text unique, unique(post_url,imagen_url))''')
+            added_at timestamptz default now(), hash text unique, unique(post_url,imagen_url),
+            categoria text not null default 'post')''')
         cur.execute("insert into cuentas(handle,estado,mensaje) values(%s,'pendiente','Pendiente de verificar y escanear.') on conflict (handle) do update set estado='pendiente', mensaje='Pendiente de verificar y escanear.'", (h,))
     return jsonify(ok=True, handle=h, message="Añadida. Se verifica que sea pública y se escanea en segundo plano; si no vale, aparecerá como rechazada.")
 
