@@ -31,7 +31,7 @@ def estados():
         return {h: (e, m) for h, e, m in cur.fetchall()}
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Showcase</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>TrendHunter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -80,7 +80,7 @@ input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--l
 .pc .t{padding:10px 12px 12px;font-size:13px}.pc .t b{display:block;font-weight:600;margin-bottom:3px}.pc .t span{color:var(--muted)}.pc .t a{display:block;margin-top:6px;font-size:12px}
 @media(max-width:600px){.bar{padding:12px 14px}main{padding:18px 14px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}select{min-width:0;width:100%}.picker{width:100%}}
 </style></head><body>
-<header><div class="bar"><button type="button" class="btn ghost" id="menu" aria-label="Menú" title="Menú" style="width:44px;height:44px;padding:0;justify-content:center;font-size:20px">&#9776;</button><div class="brand">Showcase</div>
+<header><div class="bar"><button type="button" class="btn ghost" id="menu" aria-label="Menú" title="Menú" style="width:44px;height:44px;padding:0;justify-content:center;font-size:20px">&#9776;</button><div class="brand">TrendHunter</div>
 <nav id="nav" hidden><a href="/" class="__A1__">Instagram</a><a href="/newsoon" class="__A2__">New &amp; Soon</a></nav>
 <form class="picker" method="get" action="__ACTION__"><select name="__PARAM__" aria-label="Selector" onchange="this.form.submit()">__OPTS__</select>
 <button type="button" class="btn" id="plus" aria-label="Añadir" title="Añadir">+</button></form></div></header>
