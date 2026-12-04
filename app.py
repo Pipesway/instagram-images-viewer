@@ -72,21 +72,30 @@ input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--l
 #msg{min-height:20px;font-size:13px;margin:12px 0;color:var(--accent)}.row{display:flex;gap:8px;justify-content:flex-end}
 #lb{background:transparent;border:0;padding:0;max-width:96vw;max-height:96vh;width:auto}#lb::backdrop{background:rgba(0,0,0,.9)}
 #lb img{max-width:94vw;max-height:92vh;border-radius:8px;display:block}
+#nav{z-index:9;position:absolute;top:100%;left:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#nav[hidden]{display:none}#nav a{display:block;padding:11px 14px;border-radius:8px;color:var(--text);font-weight:500;font-size:14px}#nav a:hover{background:#22222a;text-decoration:none}#nav a.on{color:var(--accent)}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.pc .im{position:relative;aspect-ratio:4/5;cursor:zoom-in}.pc img{width:100%;height:100%;object-fit:cover;display:block}
+.pc .tag{position:absolute;top:8px;left:8px;font:600 11px/1 Inter,sans-serif;padding:5px 10px;border-radius:99px;background:#a78bfa;color:#fff}.pc .tag.n{background:#4ade80;color:#06240f}
+.pc .t{padding:10px 12px 12px;font-size:13px}.pc .t b{display:block;font-weight:600;margin-bottom:3px}.pc .t span{color:var(--muted)}.pc .t a{display:block;margin-top:6px;font-size:12px}
 @media(max-width:600px){.bar{padding:12px 14px}main{padding:18px 14px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}select{min-width:0;width:100%}.picker{width:100%}}
 </style></head><body>
-<header><div class="bar"><div class="brand">Showcase</div>
-<form class="picker" method="get"><select name="cuenta" aria-label="Cuenta" onchange="this.form.submit()">__OPTS__</select>
-<button type="button" class="btn" id="plus" aria-label="Añadir cuenta" title="Añadir cuenta">+</button></form></div></header>
+<header><div class="bar"><button type="button" class="btn ghost" id="menu" aria-label="Menú" title="Menú" style="width:44px;height:44px;padding:0;justify-content:center;font-size:20px">&#9776;</button><div class="brand">Showcase</div>
+<nav id="nav" hidden><a href="/" class="__A1__">Instagram</a><a href="/newsoon" class="__A2__">New &amp; Soon</a></nav>
+<form class="picker" method="get" action="__ACTION__"><select name="__PARAM__" aria-label="Selector" onchange="this.form.submit()">__OPTS__</select>
+<button type="button" class="btn" id="plus" aria-label="Añadir" title="Añadir">+</button></form></div></header>
 <main>__BODY__</main>
-<dialog id="dlg"><form id="f"><h3>Añadir cuenta</h3><p>Escribe el usuario de una cuenta pública de Instagram. La reviso y descargo las imágenes con bolso de los últimos dos meses.</p>
-<input id="h" placeholder="@usuario" autocomplete="off" required><div id="msg"></div>
+<dialog id="dlg"><form id="f"><h3>__DT__</h3><p>__DP__</p>
+<input id="h" placeholder="__PH__" autocomplete="off" required><div id="msg"></div>
 <div class="row"><button type="button" class="btn ghost" id="cancel">Cancelar</button><button class="btn" id="go">Añadir</button></div></form></dialog>
 <dialog id="lb"><img id="lbi" alt=""></dialog>
 <script>
+const MODE='__MODE__';
+const nav=document.getElementById('nav');document.getElementById('menu').onclick=e=>{e.stopPropagation();nav.hidden=!nav.hidden};document.addEventListener('click',e=>{if(!nav.contains(e.target))nav.hidden=true});
 const d=document.getElementById('dlg'),m=document.getElementById('msg'),lb=document.getElementById('lb');
 document.getElementById('plus').onclick=()=>{m.textContent='';d.showModal();document.getElementById('h').focus()};
 document.getElementById('cancel').onclick=()=>d.close();
-document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
+document.querySelectorAll('.card,.im').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
 lb.onclick=()=>lb.close();
 const mas=document.getElementById('mas');
 if(mas)mas.onclick=async()=>{mas.disabled=true;mas.textContent='Cargando...';
@@ -95,16 +104,26 @@ const x=document.getElementById('extra');x.insertAdjacentHTML('beforeend',j.html
 x.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
 if(j.antes){mas.dataset.antes=j.antes;mas.disabled=false;mas.textContent='Mostrar 5 días más'}else{mas.parentNode.remove()}};
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();m.textContent='Comprobando...';
-const r=await fetch('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:document.getElementById('h').value})});
+const ns=MODE==='ns',base=ns?'/newsoon':'/';
+const r=await fetch(ns?'/ns/add':'/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ns?{url:document.getElementById('h').value}:{handle:document.getElementById('h').value})});
 const j=await r.json();m.textContent=j.message;
 if(!j.ok)return;
-for(let i=0;i<36;i++){await new Promise(r=>setTimeout(r,5000));
-const s=await (await fetch('/estado/'+encodeURIComponent(j.handle))).json();
+for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,5000));
+const s=await (await fetch((ns?'/ns/estado/':'/estado/')+encodeURIComponent(j.handle))).json();
 if(s.estado==='rechazada'){m.textContent='Rechazada: '+s.mensaje;return}
-if(s.estado!=='pendiente'){location.href='/?cuenta='+encodeURIComponent(j.handle);return}
-m.textContent='Verificando la cuenta... ('+(i+1)*5+' s)'}
-location.href='/?cuenta='+encodeURIComponent(j.handle)};
+if(s.estado!=='pendiente'){location.href=base+'?'+(ns?'tienda':'cuenta')+'='+encodeURIComponent(j.handle);return}
+m.textContent='Verificando... ('+(i+1)*5+' s)'}
+location.href=base+'?'+(ns?'tienda':'cuenta')+'='+encodeURIComponent(j.handle)};
 </script></body></html>"""
+
+def render(opts, body, mode):
+    ns = mode == "ns"
+    return (PAGE.replace("__OPTS__", opts).replace("__BODY__", body).replace("__MODE__", mode)
+        .replace("__ACTION__", "/newsoon" if ns else "/").replace("__PARAM__", "tienda" if ns else "cuenta")
+        .replace("__A1__", "" if ns else "on").replace("__A2__", "on" if ns else "")
+        .replace("__DT__", "Añadir tienda" if ns else "Añadir cuenta")
+        .replace("__DP__", "Pega la web de una tienda (por ejemplo https://www.zara.com/es). Busco si tiene bolsos en una sección de novedades o próximamente; si los hay, los añado y se revisan cada día." if ns else "Escribe el usuario de una cuenta pública de Instagram. La reviso y descargo las imágenes con bolso de los últimos dos meses.")
+        .replace("__PH__", "https://www.tienda.com" if ns else "@usuario"))
 
 PILL = '<span class="pill">Reel</span>'
 def pill(c):
@@ -243,7 +262,7 @@ def index():
             body += (f'<section class="post"><h2>{fecha.day} de {MESES[fecha.month-1]} de {fecha.year}'
                      f'<span class="n">{len(ids)} {"imagen" if len(ids)==1 else "imágenes"}</span>'
                      f'<a href="{html.escape(post)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
-    return PAGE.replace("__OPTS__", opts).replace("__BODY__", body)
+    return render(opts, body, "ig")
 
 def ig_exists(h):
     """True/False when Instagram answers clearly, None when unsure (blocked)."""
@@ -289,3 +308,103 @@ def img(t, i):
     if not r or r[0] is None:
         abort(404)
     return Response(bytes(r[0]), mimetype=r[1] or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ---------- New & Soon ----------
+def ensure_ns():
+    with conn() as c, c.cursor() as cur:
+        cur.execute("""create table if not exists tiendas(slug text primary key, nombre text, url text not null,
+            estado text not null default 'pendiente', mensaje text, creada timestamptz default now(),
+            escaneada timestamptz, categoria_url text)""")
+        cur.execute("""create table if not exists productos_tienda(id serial primary key, tienda text not null,
+            ref text not null, nombre text, precio text, estado text not null default 'nuevo',
+            url text, imagen_url text, foto bytea, mime_type text,
+            primera_vez timestamptz default now(), ultima_vez timestamptz default now(),
+            activo boolean default true, unique(tienda, ref))""")
+
+@app.route("/newsoon")
+def newsoon():
+    ensure_ns()
+    sel = request.args.get("tienda") or ""
+    with conn() as c, c.cursor() as cur:
+        cur.execute("select slug, coalesce(nombre,slug), estado, coalesce(mensaje,''), url, escaneada from tiendas order by 2")
+        ts = cur.fetchall()
+        slugs = [t[0] for t in ts]
+        if sel and sel not in slugs:
+            abort(404)
+        if sel:
+            cur.execute("select id, tienda, nombre, precio, estado, url, activo, primera_vez from productos_tienda where tienda=%s order by activo desc, case estado when 'proximamente' then 0 else 1 end, primera_vez desc, id", (sel,))
+        else:
+            cur.execute("select id, tienda, nombre, precio, estado, url, activo, primera_vez from productos_tienda where activo order by case estado when 'proximamente' then 0 else 1 end, primera_vez desc, id")
+        rows = cur.fetchall()
+    nombres = {t[0]: t[1] for t in ts}
+    opts = f'<option value=""{"" if sel else " selected"}>Todas las tiendas</option>' + "".join(
+        f'<option value="{html.escape(t[0])}"{" selected" if t[0]==sel else ""}>{html.escape(t[1])}{"" if t[2]=="lista" else " ("+t[2]+")"}</option>' for t in ts)
+    body = ""
+    if not ts:
+        body = '<div class="empty">Aún no hay tiendas. Pulsa "+".</div>'
+    else:
+        npro = sum(1 for r in rows if r[4] == "proximamente" and r[6]); nnew = sum(1 for r in rows if r[4] == "nuevo" and r[6])
+        body += (f'<div class="summary"><div class="stat"><b>{html.escape(nombres[sel]) if sel else "Todas"}</b><span>Tienda</span></div>'
+                 f'<div class="stat"><b>{npro}</b><span>Próximamente</span></div><div class="stat"><b>{nnew}</b><span>Nuevos</span></div></div>')
+        if sel:
+            t = next(x for x in ts if x[0] == sel)
+            if t[2] != "lista":
+                body += f'<div class="banner{" bad" if t[2]=="rechazada" else ""}">{html.escape(t[3]) or "En proceso."}</div>'
+            elif not rows:
+                body += '<div class="banner">No hay productos nuevos o lanzamientos de momento.</div>'
+            if t[3] and t[2] == "lista" and rows:
+                body += f'<div class="banner">{html.escape(t[3])}</div>'
+        elif not rows:
+            body += '<div class="banner">No hay productos nuevos o lanzamientos de momento.</div>'
+        for estado_, titulo in (("proximamente", "Próximamente"), ("nuevo", "Nuevos lanzamientos")):
+            rs = [r for r in rows if r[4] == estado_]
+            if not rs:
+                continue
+            body += f'<h3 class="day">{titulo}<span class="n">{len(rs)}</span></h3><div class="grid">'
+            for id_, tienda, nombre, precio, est, url, activo, pv in rs:
+                tag = "Próximamente" if est == "proximamente" else "Nuevo"
+                gone = "" if activo else " · ya no aparece en la web"
+                link = f'<a href="{html.escape(url)}" target="_blank" rel="noopener">Ver en la web &#8599;</a>' if url else ""
+                body += (f'<div class="pc"><div class="im" data-src="/ns/img/{id_}"><img loading="lazy" src="/ns/img/{id_}" alt="{html.escape(nombre or "")}"><span class="tag{" n" if est=="nuevo" else ""}">{tag}</span></div>'
+                         f'<div class="t"><b>{html.escape(nombre or "")}</b><span>{html.escape(precio or "")} · {html.escape(nombres.get(tienda, tienda))}{gone}</span>{link}</div></div>')
+            body += "</div>"
+    return render(opts, body, "ns")
+
+@app.route("/ns/img/<int:i>")
+def ns_img(i):
+    with conn() as c, c.cursor() as cur:
+        cur.execute("select foto, mime_type from productos_tienda where id=%s", (i,))
+        r = cur.fetchone()
+    if not r or r[0] is None:
+        abort(404)
+    return Response(bytes(r[0]), mimetype=r[1] or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+@app.route("/ns/add", methods=["POST"])
+def ns_add():
+    from urllib.parse import urlparse
+    u = ((request.get_json(silent=True) or {}).get("url") or "").strip()
+    if u and "://" not in u:
+        u = "https://" + u
+    p = urlparse(u)
+    host = (p.hostname or "").lower()
+    if p.scheme not in ("http", "https") or "." not in host or len(u) > 300:
+        return jsonify(ok=False, message="Dirección web no válida.")
+    slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"^www\.", "", host).rsplit(".", 1)[0]).strip("-")
+    if not slug:
+        return jsonify(ok=False, message="Dirección web no válida.")
+    ensure_ns()
+    with conn() as c, c.cursor() as cur:
+        cur.execute("select 1 from tiendas where slug=%s", (slug,))
+        if cur.fetchone():
+            return jsonify(ok=False, message="Esa tienda ya existe.")
+        cur.execute("insert into tiendas(slug,nombre,url,estado,mensaje) values(%s,%s,%s,'pendiente','Pendiente de verificar y escanear.')", (slug, slug.replace("-", " ").title(), u))
+    return jsonify(ok=True, handle=slug, message="Añadida. Se busca si tiene bolsos nuevos o próximamente; si no hay sección, lo indicará.")
+
+@app.route("/ns/estado/<s>")
+def ns_estado(s):
+    ensure_ns()
+    with conn() as c, c.cursor() as cur:
+        cur.execute("select estado, coalesce(mensaje,'') from tiendas where slug=%s", (s,))
+        r = cur.fetchone()
+    return jsonify(estado=r[0] if r else "desconocida", mensaje=r[1] if r else "")
