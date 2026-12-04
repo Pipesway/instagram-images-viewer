@@ -88,6 +88,12 @@ document.getElementById('plus').onclick=()=>{m.textContent='';d.showModal();docu
 document.getElementById('cancel').onclick=()=>d.close();
 document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
 lb.onclick=()=>lb.close();
+const mas=document.getElementById('mas');
+if(mas)mas.onclick=async()=>{mas.disabled=true;mas.textContent='Cargando...';
+const j=await (await fetch('/mas?antes='+encodeURIComponent(mas.dataset.antes))).json();
+const x=document.getElementById('extra');x.insertAdjacentHTML('beforeend',j.html);
+x.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.getElementById('lbi').src=c.dataset.src;lb.showModal()});
+if(j.antes){mas.dataset.antes=j.antes;mas.disabled=false;mas.textContent='Mostrar 5 días más'}else{mas.parentNode.remove()}};
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();m.textContent='Comprobando...';
 const r=await fetch('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:document.getElementById('h').value})});
 const j=await r.json();m.textContent=j.message;
@@ -105,6 +111,52 @@ def pill(c):
     return PILL if c == 'reel' else ''
 MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
 
+
+def days_html(days, hoy):
+    import datetime
+    td = datetime.timedelta
+    def fmt(x): return f"{x.day} de {MESES[x.month-1]} de {x.year}"
+    def nombre(x):
+        return "Hoy" if x == hoy else "Ayer" if x == hoy - td(days=1) else fmt(x)
+    body = ""
+    for f in sorted(days, reverse=True):
+        body += f'<h3 class="day">{nombre(f)}<span class="n">{fmt(f) if nombre(f) in ("Hoy","Ayer") else ""}</span></h3>'
+        for t, posts in days[f].items():
+            n = sum(len(v) for v in posts.values())
+            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}">{pill(cat)}</figure>' for ids in posts.values() for i_, cat in ids)
+            link = next(iter(posts))
+            body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
+                     f'<span class="n">{n} {"imagen" if n==1 else "imágenes"}</span>'
+                     f'<a href="{html.escape(link)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
+    return body
+
+def fetch_days(ts, ini, fin):
+    days = {}
+    with conn() as c, c.cursor() as cur:
+        for t in ts:
+            cur.execute(f'select id, fecha, post_url, categoria from "{t}" where fecha between %s and %s order by fecha desc, post_url, id', (ini, fin))
+            for id_, f, p, cat in cur.fetchall():
+                days.setdefault(f, {}).setdefault(t, {}).setdefault(p, []).append((id_, cat))
+    return days
+
+@app.route("/mas")
+def mas():
+    import datetime, zoneinfo
+    td = datetime.timedelta
+    ts = tables()
+    hoy = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Madrid")).date()
+    try:
+        fin = datetime.date.fromisoformat(request.args.get("antes", ""))
+    except ValueError:
+        return jsonify(html="", antes="")
+    ini = fin - td(days=4)
+    with conn() as c, c.cursor() as cur:
+        cur.execute(" union all ".join(f'select min(fecha) from "{t}"' for t in ts))
+        mind = min([r[0] for r in cur.fetchall() if r[0]] or [fin])
+    h = days_html(fetch_days(ts, ini, fin), hoy)
+    if not h:
+        h = '<div class="empty" style="padding:24px 0">Sin imágenes en estos 5 días.</div>'
+    return jsonify(html=h, antes=(ini - td(days=1)).isoformat() if ini > mind else "")
 
 def feed(ts, hasta):
     import datetime, zoneinfo
@@ -148,19 +200,10 @@ def feed(ts, hasta):
         body += '<div class="banner">Sin novedades hoy todavía.</div>'
     if not days:
         body += '<div class="empty">Sin novedades en estos días.</div>'
-    for f in sorted(days, reverse=True):
-        body += f'<h3 class="day">{nombre(f)}<span class="n">{fmt(f) if nombre(f) in ("Hoy","Ayer") else ""}</span></h3>'
-        for t, posts in days[f].items():
-            n = sum(len(v) for v in posts.values())
-            cards = "".join(f'<figure class="card" data-src="/img/{html.escape(t)}/{i_}"><img loading="lazy" src="/img/{html.escape(t)}/{i_}" alt="Imagen de @{html.escape(t)}">{pill(cat)}</figure>' for ids in posts.values() for i_, cat in ids)
-            link = next(iter(posts))
-            body += (f'<section class="post"><h2><a href="/?cuenta={html.escape(t)}" style="margin:0;font-size:15px">@{html.escape(t)}</a>'
-                     f'<span class="n">{n} {"imagen" if n==1 else "imágenes"}</span>'
-                     f'<a href="{html.escape(link)}" target="_blank" rel="noopener">Ver post &#8599;</a></h2><div class="grid">{cards}</div></section>')
-    nav = '<div class="row" style="justify-content:space-between;margin-top:8px">'
-    nav += f'<a class="btn ghost" href="/?hasta={(ini-td(days=1)).isoformat()}">&larr; 5 días anteriores</a>' if ini > mind else '<span></span>'
-    nav += f'<a class="btn ghost" href="/?hasta={min(fin+td(days=5),hoy).isoformat()}">5 días siguientes &rarr;</a>' if fin < hoy and not hoy_vacio else '<span></span>'
-    return body + nav + '</div>'
+    body += days_html(days, hoy)
+    sig = (ini - td(days=1)).isoformat() if ini > mind else ""
+    btn = f'<div id="mas-wrap" style="text-align:center;margin-top:12px"><button type="button" class="btn ghost" id="mas" data-antes="{sig}" style="border-radius:99px;padding:12px 28px">Mostrar 5 días más</button></div>' if sig else ""
+    return body + '<div id="extra"></div>' + btn
 
 @app.route("/")
 def index():
