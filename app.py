@@ -364,7 +364,7 @@ def newsoon():
             body += f'<h3 class="day">{titulo}<span class="n">{len(rs)}</span></h3><div class="grid">'
             for id_, tienda, nombre, precio, est, url, activo, pv in rs:
                 tag = "Próximamente" if est == "proximamente" else "Nuevo"
-                gone = "" if activo else " · ya no aparece en la web"
+                gone = "" if activo else " · ya no aparece como novedad"
                 link = f'<a href="{html.escape(url)}" target="_blank" rel="noopener">Ver en la web &#8599;</a>' if url else ""
                 body += (f'<div class="pc"><div class="im" data-src="/ns/img/{id_}"><img loading="lazy" src="/ns/img/{id_}" alt="{html.escape(nombre or "")}"><span class="tag{" n" if est=="nuevo" else ""}">{tag}</span></div>'
                          f'<div class="t"><b>{html.escape(nombre or "")}</b><span>{html.escape(precio or "")} · {html.escape(nombres.get(tienda, tienda))}{gone}</span>{link}</div></div>')
