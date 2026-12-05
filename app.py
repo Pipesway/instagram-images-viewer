@@ -81,7 +81,7 @@ input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--l
 @media(max-width:600px){.bar{padding:12px 14px}main{padding:18px 14px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}select{min-width:0;width:100%}.picker{width:100%}}
 </style></head><body>
 <header><div class="bar"><button type="button" class="btn ghost" id="menu" aria-label="Menú" title="Menú" style="width:44px;height:44px;padding:0;justify-content:center;font-size:20px">&#9776;</button><div class="brand">TrendHunter</div>
-<nav id="nav" hidden><a href="/" class="__A1__">Instagram</a><a href="/newsoon" class="__A2__">New &amp; Soon</a></nav>
+<nav id="nav" hidden><a href="/" class="__A1__">Instagram</a><a href="/newsoon" class="__A2__">New &amp; Soon</a><a href="/trends" class="__A3__">Trends</a></nav>
 <form class="picker" method="get" action="__ACTION__"><select name="__PARAM__" aria-label="Selector" onchange="this.form.submit()">__OPTS__</select>
 <button type="button" class="btn" id="plus" aria-label="Añadir" title="Añadir">+</button></form></div></header>
 <main>__BODY__</main>
@@ -118,9 +118,11 @@ location.href=base+'?'+(ns?'tienda':'cuenta')+'='+encodeURIComponent(j.handle)};
 
 def render(opts, body, mode):
     ns = mode == "ns"
+    if mode == "tr":
+        body = "<style>.picker{display:none}</style>" + body
     return (PAGE.replace("__OPTS__", opts).replace("__BODY__", body).replace("__MODE__", mode)
         .replace("__ACTION__", "/newsoon" if ns else "/").replace("__PARAM__", "tienda" if ns else "cuenta")
-        .replace("__A1__", "" if ns else "on").replace("__A2__", "on" if ns else "")
+        .replace("__A3__", "on" if mode == "tr" else "").replace("__A1__", "" if (ns or mode == "tr") else "on").replace("__A2__", "on" if ns and mode != "tr" else "")
         .replace("__DT__", "Añadir tienda" if ns else "Añadir cuenta")
         .replace("__DP__", "Pega la web de una tienda (por ejemplo https://www.zara.com/es). Busco si tiene bolsos en una sección de novedades o próximamente; si los hay, los añado y se revisan cada día." if ns else "Escribe el usuario de una cuenta pública de Instagram. La reviso y descargo las imágenes con bolso de los últimos dos meses.")
         .replace("__PH__", "https://www.tienda.com" if ns else "@usuario"))
@@ -408,3 +410,74 @@ def ns_estado(s):
         cur.execute("select estado, coalesce(mensaje,'') from tiendas where slug=%s", (s,))
         r = cur.fetchone()
     return jsonify(estado=r[0] if r else "desconocida", mensaje=r[1] if r else "")
+
+
+TR_CSS = """<style>
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.tc{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.tc.st{border-color:var(--accent)}
+.tc .im{position:relative;aspect-ratio:16/10;background:#202028;cursor:zoom-in}.tc .im img{width:100%;height:100%;object-fit:cover;display:block}
+.tc .im .ph{display:flex;width:100%;height:100%;align-items:center;justify-content:center;color:var(--muted);font:600 13px Inter,sans-serif;letter-spacing:1px;text-transform:uppercase}
+.tc .pin{position:absolute;top:10px;left:10px;background:var(--accent);color:#1a1409;font:600 11px/1 Inter,sans-serif;padding:6px 10px;border-radius:99px}
+.tc .b{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tc .k{font:600 12px Inter,sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
+.tc h4{margin:0;font:600 17px "Playfair Display",serif;line-height:1.3}
+.tc p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.tc .m{font-size:12px;color:var(--muted)}.tc .btn{margin-top:auto;align-self:flex-start;text-decoration:none}
+</style>"""
+
+def ensure_tr():
+    with conn() as c, c.cursor() as cur:
+        cur.execute("""create table if not exists tendencias(id text primary key, trend text, category text,
+            brands text, source text, title text, url text, image_url text, summary_es text,
+            first_seen date, days_seen int default 1, recurring boolean default false,
+            gaining_strength boolean default false, fecha date, foto bytea, mime_type text,
+            creada timestamptz default now(), actualizada timestamptz default now())""")
+
+@app.route("/trends")
+def trends():
+    ensure_tr()
+    with conn() as c, c.cursor() as cur:
+        cur.execute("""select id, trend, category, brands, source, title, url, image_url, summary_es, first_seen, days_seen,
+            (recurring and gaining_strength) as st, fecha from tendencias
+            order by (recurring and gaining_strength) desc, days_seen desc, fecha desc nulls last, creada desc""")
+        rows = cur.fetchall()
+    nst = sum(1 for r in rows if r[11])
+    body = TR_CSS + f'<div class="summary"><div class="stat"><b>{len(rows)}</b><span>Tendencias</span></div><div class="stat"><b>{nst}</b><span>Ganando fuerza</span></div></div>'
+    if not rows:
+        body += '<div class="empty">Aún no hay tendencias.</div>'
+    else:
+        body += '<div class="tgrid">'
+        for id_, trend, cat, brands, src, title, url, img, summ, fs, ds, st, fecha in rows:
+            im = (f'<img loading="lazy" src="/tr/img/{html.escape(id_)}" alt="{html.escape(title or "")}" onerror="this.outerHTML=\'<div class=ph>Sin imagen</div>\'">')
+            pin = '<span class="pin">&#128204; Ganando fuerza</span>' if st else ''
+            meta = " · ".join(x for x in [html.escape(src or ""), str(fecha) if fecha else "", f"{ds} días en prensa" if ds and ds > 1 else ""] if x)
+            btn = f'<a class="btn" href="{html.escape(url)}" target="_blank" rel="noopener">Leer artículo &#8599;</a>' if url and url.startswith("http") else ""
+            body += (f'<div class="tc{" st" if st else ""}"><div class="im" data-src="/tr/img/{html.escape(id_)}">{im}{pin}</div>'
+                     f'<div class="b"><div class="k">{html.escape(trend or cat or "")}</div><h4>{html.escape(title or "")}</h4>'
+                     f'<p>{html.escape(summ or "")}</p><div class="m">{html.escape(brands or "")}</div><div class="m">Fuente: {meta}</div>{btn}</div></div>')
+        body += "</div>"
+    return render("", body, "tr")
+
+@app.route("/tr/img/<id_>")
+def tr_img(id_):
+    ensure_tr()
+    with conn() as c, c.cursor() as cur:
+        cur.execute("select foto, mime_type, image_url from tendencias where id=%s", (id_,))
+        r = cur.fetchone()
+        if not r:
+            abort(404)
+        foto, mt, iu = r
+        if foto is None and iu and iu.startswith("http"):
+            try:
+                req = urllib.request.Request(iu, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Referer": iu})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    data = resp.read(6_000_000); mt = resp.headers.get_content_type()
+                if mt and mt.startswith("image/") and len(data) > 500:
+                    cur.execute("update tendencias set foto=%s, mime_type=%s where id=%s", (data, mt, id_))
+                    foto = data
+            except Exception:
+                pass
+    if foto is None:
+        abort(404)
+    return Response(bytes(foto), mimetype=mt or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
